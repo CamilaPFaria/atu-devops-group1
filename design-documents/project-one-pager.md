@@ -52,15 +52,15 @@ The brief asks for standard security, so the prototype follows OWASP Top 10 basi
 
 ## Architecture
 
-Production is a three-tier design on AWS with high availability: a public load balancer and WAF in front of web servers, an internal load balancer in front of the API containers, and Amazon RDS Multi-AZ with backups copied to a second region. Each tier runs in two availability zones in its own subnet. Details: [Architecture & Design](architecture-and-design.md) and [Security Design](security-design.md).
+Production is a three-tier design on AWS with high availability: CloudFront and WAF in front of a private web load balancer and web servers, an internal load balancer in front of the API containers, and Amazon RDS Multi-AZ with backups copied to a second region. Each tier runs in two availability zones in its own subnet; [AWS Infrastructure Design](aws-infrastructure-design.md) names the services and costs. Details: [Architecture & Design](architecture-and-design.md) and [Security Design](security-design.md).
 
 ## Delivery pipeline and tools
 
 GitHub holds the code and runs the pipeline in GitHub Actions, Jira holds the backlog and sprint board, and Slack carries stand-ups and build alerts.
 
-![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, release to production; a failed check loops back to the branch](images/delivery-pipeline.png)
+![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, user acceptance (UAT), release to production; a failed check loops back to the branch](images/delivery-pipeline.png)
 
-No change reaches main without a reviewed pull request and passing checks. Jira tickets link to their branches and pull requests, so every change can be traced from request to release.
+No change reaches main without a reviewed pull request and passing checks. Jira tickets link to their branches and pull requests, so every change can be traced from request to release. Before release, the Product Owner tests the build in a separate UAT environment, and only a signed-off image goes to production.
 
 ## Team and ways of working
 

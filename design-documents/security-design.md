@@ -31,20 +31,20 @@ This is a proposal for the team to review. It covers the security of the booking
 
 - **Identity:** admin accounts only; hashed passwords (bcrypt or Argon2), MFA, session timeout, no shared accounts
 - **Application:** server-side validation with allow-lists and regex, output escaping, CSRF tokens, secure cookie flags, security headers (CSP, HSTS)
-- **Data:** collect the minimum fields, encrypt in transit (TLS on every hop, including app to database) and at rest, retention period agreed with the customer, consent recorded
-- **Infrastructure:** HTTPS edge with WAF, private network for the database, secrets in a secret store never in Git, least-privilege cloud roles
+- **Data:** collect the minimum fields, encrypt in transit (TLS on every hop, including app to database, except the private CloudFront to load balancer hop until we have a domain) and at rest, retention period agreed with the customer, consent recorded
+- **Infrastructure:** CloudFront HTTPS edge with WAF, no public load balancer or servers, private network for the database, secrets in a secret store never in Git, least-privilege cloud roles
 - **Supply chain:** protected main branch, required review, pinned dependencies, Dependabot updates
 
 ## Network segmentation
 
-Production runs as three tiers, each in its own subnet, and every hop between them is encrypted with TLS. An attacker who reaches one tier cannot jump straight to the data.
+Production runs as three tiers, each in its own subnet, and every hop between them is encrypted with TLS. An attacker who reaches one tier cannot jump straight to the data. Nothing but the NAT gateways for outbound traffic sits in a public subnet: the web tier is private and reachable only through CloudFront. Full AWS detail is in [AWS Infrastructure Design](aws-infrastructure-design.md).
 
-![Production network: public load balancer and WAF, web servers in two zones, internal load balancer, API containers in two zones, RDS primary and standby, backups copied to a second region](images/production-network.png)
+![Production network: users via CloudFront and WAF, private web load balancer, web servers in two zones, internal load balancer, API containers in two zones, RDS primary and standby, backups copied to a second region](images/production-network.png)
 
 | From | To | Allowed traffic | Encryption |
 | --- | --- | --- | --- |
-| Internet | Public load balancer (web tier) | HTTPS on port 443 only | TLS 1.2 or higher, public certificate |
-| Public load balancer | Web servers (web tier) | Web port, from the public load balancer only | TLS |
+| Internet, through CloudFront and WAF | Web load balancer (web tier, private) | HTTPS to CloudFront only; CloudFront reaches the load balancer through a private VPC origin | TLS 1.2 or higher to CloudFront, with its free certificate; the private CloudFront to load balancer hop is unencrypted until we have a domain |
+| Web load balancer | Web servers (web tier) | Web port, from the web load balancer only | TLS |
 | Web servers | Internal load balancer (app tier) | API port, from the web tier only | TLS |
 | Internal load balancer | API containers (app tier) | API port, from the internal load balancer only | TLS |
 | API containers | RDS database (data tier) | Database port, from the app tier only | TLS required by RDS; plain connections refused |
@@ -52,7 +52,7 @@ Production runs as three tiers, each in its own subnet, and every hop between th
 | Engineers | App tier | Systems Manager sessions, logged; no SSH, no public database endpoint | TLS |
 | Anything else | Any tier | Denied by default | n/a |
 
-**High availability.** Every tier runs in two availability zones. The public load balancer spreads traffic across the web servers and the internal load balancer across the API containers; each stops sending traffic to an unhealthy zone. Amazon RDS Multi-AZ keeps a synchronous standby and fails over automatically.
+**High availability.** Every tier runs in two availability zones. The web load balancer spreads traffic across the web servers and the internal load balancer across the API containers; each stops sending traffic to an unhealthy zone. Amazon RDS Multi-AZ keeps a synchronous standby and fails over automatically.
 
 **Backups and disaster recovery.** RDS automated backups are encrypted and copied to a second AWS region, so the database can be restored there if the whole primary region is lost.
 
@@ -65,7 +65,7 @@ Production runs as three tiers, each in its own subnet, and every hop between th
 | Recovery after losing a region | Restore from backup: slower | Promote the replica: faster |
 | Cost | Backup storage only | A second database running full time |
 
-> **Constraint: no budget for a domain or certificate.** Production design assumes TLS with a public certificate, but the team cannot buy a domain or certificate for the course. For the ATU environment we use the HTTPS address the hosting provider gives for free (for example an Azure App Service or Render subdomain), so traffic is still encrypted. In a real production rollout the customer would own the domain, and a free certificate from AWS Certificate Manager or Let's Encrypt would cover it.
+> **Constraint: no budget for a domain or certificate.** Production design assumes TLS with a public certificate, but the team cannot buy a domain or certificate for the course. For the ATU environment we use the HTTPS address the hosting provider gives for free (for example an Azure App Service or Render subdomain), so traffic is still encrypted. In production, users reach the site at CloudFront's free cloudfront.net address over trusted HTTPS. Behind it, the CloudFront to load balancer hop stays on AWS's private network but is unencrypted, and the inner hops use our own certificates. A domain (about EUR 10 to 15 a year) would give trusted TLS on every hop through a free AWS Certificate Manager certificate.
 
 ## Security in the pipeline
 
@@ -89,7 +89,8 @@ Security checks run automatically, and some of them block a merge or a release.
 | Coding | Unit tests for validation, role checks and the booking lock |
 | Pull request | Peer review with a security checklist; SAST, secrets and dependency scans |
 | Staging | ZAP scan; manual tests of access control and injection |
-| Release | No open high findings; Product Owner approval |
+| UAT | Product Owner checks the booking lock and admin access as a user would; fake data only, no real personal data |
+| Release | No open high findings; UAT sign-off |
 | Production | Monitoring, alerting on failed admin logins, monthly dependency review |
 
 ## Incident response and contingency
