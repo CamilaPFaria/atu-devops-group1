@@ -58,9 +58,9 @@ Six entities. A booking links one customer to one course and one or more of its 
 
 ## Environments
 
-The ATU environment proves the pipeline cheaply; production is how the live system would run for Studio Ghibli. Both run the same container image, so what passed in staging is exactly what ships.
+The ATU environment proves the pipeline cheaply; production is how the live system would run for Studio Ghibli. Both run the same container image, so what passed staging and UAT is exactly what ships.
 
-![ATU environment vs production: the same image is promoted from staging to production](images/environments.png)
+![ATU environment vs production: the same image is promoted from staging to UAT, then to production](images/environments.png)
 
 | Concern | ATU environment | Production |
 | --- | --- | --- |
@@ -69,18 +69,18 @@ The ATU environment proves the pipeline cheaply; production is how the live syst
 | Data | Fake test data only | Real personal data, GDPR applies |
 | Availability | Best effort | Two zones per tier, RDS Multi-AZ with automatic failover; backups restored and tested |
 | Disaster recovery | Redeploy from GitHub | Multi-AZ failover; backups copied to a second region; targets to agree with the customer |
-| Release | Automatic on merge to main | Same image, after manual approval |
+| Release | Staging automatic on merge to main; UAT on request | Same image, after UAT sign-off |
 | Access | Team and lecturer | Studio Ghibli admins; engineers by least privilege |
 
-Production is a three-tier design with high availability: web tier in public subnets, app tier in private subnets, data tier on Amazon RDS Multi-AZ in isolated subnets, each across two availability zones, with TLS on every hop including app to database. Load balancers sit in front of both the web tier and the app tier, and RDS backups are copied to a second AWS region. A standby database in that second region is an option if the budget allows. [Security Design](security-design.md) sets out the network rules.
+Production is a three-tier design with high availability: web tier in private subnets reached only through CloudFront, app tier in private subnets, data tier on Amazon RDS Multi-AZ in isolated subnets, each across two availability zones, with TLS on every hop including app to database, except the private CloudFront to load balancer hop until we have a domain. Load balancers sit in front of both the web tier and the app tier, and RDS backups are copied to a second AWS region. A standby database in that second region is an option if the budget allows. [Security Design](security-design.md) sets out the network rules, and [AWS Infrastructure Design](aws-infrastructure-design.md) names the AWS services, address ranges and costs.
 
 ## Delivery pipeline
 
-GitHub Actions moves every change through the same seven stages, from a Jira ticket to production. Nothing reaches main without a reviewed pull request and green checks.
+GitHub Actions moves every change through the same eight stages, from a Jira ticket to production. Nothing reaches main without a reviewed pull request and green checks.
 
-![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, release to production](images/delivery-pipeline.png)
+![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, user acceptance (UAT), release to production](images/delivery-pipeline.png)
 
-A failed check sends the change back to its branch. Staging runs in the ATU environment; production gets the exact image that passed staging and the ZAP scan, after the Product Owner approves the release.
+A failed check sends the change back to its branch. Staging and UAT run in the ATU environment as separate deployments. The image that passed staging and the ZAP scan is promoted to UAT, where the Product Owner tests it against the acceptance criteria; production gets that same image only after UAT sign-off. A UAT rejection goes back to the backlog as a Jira ticket.
 
 ## Testing at every step
 
@@ -93,7 +93,7 @@ Every stage has a test that must pass before work moves on; a failure sends the 
 | Coding | Units: validation, booking lock, role checks | Unit tests run locally | Tests pass before push |
 | Pull request | Code quality, coverage, vulnerabilities | CI: unit tests, SonarQube, CodeQL, Dependabot | All checks green + one review |
 | Staging | Whole flows and attacks on the running app | Integration and end-to-end tests, OWASP ZAP | No high findings |
-| Release | Customer acceptance | Product Owner demo against acceptance criteria | Approval to promote |
+| UAT | Customer acceptance | Product Owner tests the release candidate in the UAT environment against acceptance criteria | UAT sign-off to promote |
 | Production | Live health | Smoke tests after deploy, monitoring and alerts | Rollback if smoke tests fail |
 
 ## Open decisions
@@ -104,4 +104,6 @@ Every stage has a test that must pass before work moves on; a failure sends the 
 - [ ] ATU hosting: which free tier runs staging
 - [ ] Production: AWS with Amazon RDS proposed; cross-region standby database only if the budget allows
 - [ ] Course modules list, confirmed with the customer
+- [ ] Courses on the booking page: show a course list now, or only Moving Castle Creations (the brief names no other courses)
+- [ ] Several courses in one booking, or one booking per course (today's model: one booking per course; several would mean a BookingCourse link, like BookingModule)
 - [ ] Map this design to Alesia's Jira epics SGMM-6 (architecture and data model), SGMM-12 (environments) and SGMM-11 (testing)
