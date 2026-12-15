@@ -1,6 +1,6 @@
 # Studio Ghibli's Movie Maker: Project One-Pager
 
-ATU DevOps Project Management CA · Group 1 · 8 Dec 2026 · Mohamed
+ATU DevOps Project Management CA · Group 1 · updated 15 Dec 2026 · Mohamed
 
 ## The product
 
@@ -44,28 +44,37 @@ Each change request becomes a Jira ticket, gets estimated, and enters a sprint t
 
 The brief asks for standard security, so the prototype follows OWASP Top 10 basics and the pipeline checks them on every change.
 
-- **Access:** admin pages behind login with hashed passwords; applicants get no edit route at all, so locking is enforced on the server
+- **Access:** admin pages behind login with hashed passwords and MFA; applicants have no accounts and no edit route, so locking is enforced on the server
 - **Input:** server-side validation, parameterised queries, output escaping, CSRF tokens on forms
-- **Data:** HTTPS only, secrets in GitHub Secrets (never in the repo), personal data kept to what the form needs
-- **Automated checks:** unit tests and SonarQube (or SonarCloud) quality gate, SAST with CodeQL, dependency scanning with Dependabot, DAST with OWASP ZAP against the staging build
+- **Data:** TLS on every hop, including app to database; encryption at rest; secrets in a secret store, never in the repo; personal data kept to what the form needs
+- **Automated checks:** unit tests and SonarQube quality gate, SAST with CodeQL, secret scanning, Dependabot and Trivy for dependencies and images, DAST with OWASP ZAP against staging
+- **Constraint:** no budget for a domain or certificate, so the ATU environment uses the hosting provider's free HTTPS address
+
+## Architecture
+
+Production is a three-tier design on AWS with high availability: a public load balancer and WAF in front of web servers, an internal load balancer in front of the API containers, and Amazon RDS Multi-AZ with backups copied to a second region. Each tier runs in two availability zones in its own subnet. Details: [Architecture & Design](architecture-and-design.md) and [Security Design](security-design.md).
 
 ## Delivery pipeline and tools
 
 GitHub holds the code and runs the pipeline in GitHub Actions, Jira holds the backlog and sprint board, and Slack carries stand-ups and build alerts.
 
-![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, release; a failed check loops back to the branch](images/delivery-pipeline.png)
+![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, release to production; a failed check loops back to the branch](images/delivery-pipeline.png)
 
 No change reaches main without a reviewed pull request and passing checks. Jira tickets link to their branches and pull requests, so every change can be traced from request to release.
 
 ## Team and ways of working
 
-Six members work in weekly Scrum sprints with a rotating Scrum Master: Camila, Manal, Ronald, Sasikala, Mirza and Mohamed. Stand-ups run twice a week (one in class, one async in Slack), with a sprint retro of 15 minutes at each sprint end.
+Eight people are in #group-1: Camila, Manal, Ronald, Alesia, Sasikala, Mirza, Mohamed and Aaron (added on 8 Dec, still to confirm). The team works in weekly Scrum sprints with a rotating Scrum Master, Ronald first. Everyone meets every Wednesday at 6:30 PM on Teams before the lecture; updates in between go in Slack, where the lecturer assesses teamwork.
 
-Open decisions for the kick-off meeting:
+Decisions so far, and open items:
 
-- [ ] Kick-off date: Wed 9 Dec, 6:30 PM leads Manal's poll
-- [ ] Product Owner and the Scrum Master rota
-- [ ] Tech stack and hosting (Manal is drafting the stack doc)
+- [x] Kick-off held on 9 Dec; weekly Wednesday meeting set
+- [x] First Scrum Master: Ronald
+- [x] Jira epics created: SGMM-1 and SGMM-4 to SGMM-16
+- [ ] Product Owner
+- [ ] Remaining roles: security, architecture, DevOps, testing, full stack
+- [ ] Tech stack, and database: MongoDB (README template) or Amazon RDS (design docs)
 - [ ] Course modules and any extra fields, confirmed with the customer
 - [ ] Definition of Ready, Definition of Done and the story point scale
-- [ ] Everyone confirms access to GitHub and Jira
+- [ ] Atlassian trials set back to Free before billing starts (Confluence 24 Dec, Jira 7 Jan)
+- [ ] One team member still to join Jira
