@@ -76,5 +76,4 @@ Decisions so far, and open items:
 - [ ] Tech stack, and database: MongoDB (README template) or Amazon RDS (design docs)
 - [ ] Course modules and any extra fields, confirmed with the customer
 - [ ] Definition of Ready, Definition of Done and the story point scale
-- [ ] Atlassian trials set back to Free before billing starts (Confluence 24 Dec, Jira 7 Jan)
 - [ ] One team member still to join Jira
