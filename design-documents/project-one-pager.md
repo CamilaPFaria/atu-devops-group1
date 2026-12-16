@@ -56,7 +56,7 @@ Production is a three-tier design on AWS with high availability: CloudFront and 
 
 ## Delivery pipeline and tools
 
-GitHub holds the code and runs the pipeline in GitHub Actions, Jira holds the backlog and sprint board, and Slack carries stand-ups and build alerts.
+GitHub holds the code and runs the pipeline in GitHub Actions, Jira holds the backlog and sprint board, the [Confluence space](https://atu-team-group1.atlassian.net/wiki/spaces/SGMM) holds a readable copy of these design documents, and Slack carries stand-ups and build alerts.
 
 ![Delivery pipeline: Jira ticket, feature branch, pull request, CI checks, deploy to staging, DAST scan, user acceptance (UAT), release to production; a failed check loops back to the branch](images/delivery-pipeline.png)
 
